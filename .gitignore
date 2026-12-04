@@ -11,3 +11,7 @@ pnpm-debug.log*
 .DS_Store
 coverage/
 .vscode/
+*.tsbuildinfo
+tsconfig*.tsbuildinfo
+vite.config.js
+vite.config.d.ts

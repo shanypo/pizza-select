@@ -1,10 +1,13 @@
-import { useEffect, useMemo, useState, useRef } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { createClient } from '@supabase/supabase-js';
+import { stringsHe as s } from './strings.he';
 
 // Initialize Supabase Client
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
-const supabase = createClient(supabaseUrl, supabaseAnonKey);
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
+const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
+const adminPasscode = import.meta.env.VITE_ADMIN_PASSCODE as string | undefined;
+const missingSupabaseConfig = !supabaseUrl || !supabaseAnonKey;
+const supabase = missingSupabaseConfig ? null : createClient(supabaseUrl, supabaseAnonKey);
 
 // ============================================================================
 // BULLETPROOF SYNTHESIZED SOUND EFFECTS (No external files or CORS issues!)
@@ -71,56 +74,29 @@ const playAdminSound = () => {
 // ============================================================================
 
 type Topping = {
-  id: number;
+  id: string;
   name: string;
   color: string;
 };
 
 type Submission = {
-  id: number;
+  id: string;
   guestName: string;
   toppings: string[];
   timestamp: string;
   ready: boolean;
+  vegan: boolean;
 };
 
 type ReadyNotice = {
-  id: number;
+  id: string;
   message: string;
   timestamp: string;
 };
 
-const STORAGE_KEY = 'select-and-slice-state-v3';
 const toppingColors = ['#e07a5f', '#3d5a80', '#81b29a', '#b5838d', '#f4a261', '#5f0f40'];
 
-const defaultToppings: Topping[] = [
-  { id: 1, name: 'פלפל חריף', color: toppingColors[0] },
-  { id: 2, name: 'בצל סגול', color: toppingColors[1] },
-  { id: 3, name: 'זיתים', color: toppingColors[2] },
-  { id: 4, name: 'בזיליקום', color: toppingColors[3] },
-];
-
-function loadState() {
-  if (typeof window === 'undefined') {
-    return { toppings: defaultToppings, submissions: [] as Submission[], notices: [] as ReadyNotice[] };
-  }
-
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) {
-      return { toppings: defaultToppings, submissions: [] as Submission[], notices: [] as ReadyNotice[] };
-    }
-
-    const parsed = JSON.parse(raw) as { toppings?: Topping[]; submissions?: Submission[]; notices?: ReadyNotice[] };
-    return {
-      toppings: parsed.toppings?.length ? parsed.toppings : defaultToppings,
-      submissions: parsed.submissions ?? [],
-      notices: parsed.notices ?? [],
-    };
-  } catch {
-    return { toppings: defaultToppings, submissions: [] as Submission[], notices: [] as ReadyNotice[] };
-  }
-}
+const defaultToppings: Topping[] = [];
 
 function getCurrentRoute() {
   if (typeof window === 'undefined') {
@@ -130,109 +106,161 @@ function getCurrentRoute() {
 }
 
 export default function App() {
-  const [toppings, setToppings] = useState<Topping[]>(() => loadState().toppings);
-  const [submissions, setSubmissions] = useState<Submission[]>(() => loadState().submissions);
-  const [notices, setNotices] = useState<ReadyNotice[]>(() => loadState().notices ?? []);
+  const [toppings, setToppings] = useState<Topping[]>([]);
+  const [submissions, setSubmissions] = useState<Submission[]>([]);
+  const [notices, setNotices] = useState<ReadyNotice[]>([]);
   const [guestName, setGuestName] = useState('');
-  const [selectedToppings, setSelectedToppings] = useState<number[]>([]);
+  const [selectedToppings, setSelectedToppings] = useState<string[]>([]);
   const [newTopping, setNewTopping] = useState('');
   const [route, setRoute] = useState<'user' | 'admin'>(getCurrentRoute);
-  const [status, setStatus] = useState('Build your custom slice below and send it straight to the oven!');
+  const [status, setStatus] = useState(s.statusInitial);
+  const [adminPasscodeInput, setAdminPasscodeInput] = useState('');
+  const [adminUnlocked, setAdminUnlocked] = useState(() =>
+    typeof window !== 'undefined' && window.sessionStorage.getItem('pizza-admin-unlocked') === 'true'
+  );
+  const [gateError, setGateError] = useState('');
+  const [nameError, setNameError] = useState(false);
+  const [isVegan, setIsVegan] = useState(false);
+  const [confirmedOrder, setConfirmedOrder] = useState<Submission | null>(null);
+  const [ownOrderIds, setOwnOrderIds] = useState<string[]>(() => {
+    try {
+      return JSON.parse(window.sessionStorage.getItem('pizza-own-order-ids') || '[]') as string[];
+    } catch {
+      return [];
+    }
+  });
+  const [surpriseLoading, setSurpriseLoading] = useState(false);
+  const [surpriseResult, setSurpriseResult] = useState<{ toppings: string[]; funnyLine: string } | null>(null);
   
   // Audio Permission Tracking
   const [soundEnabled, setSoundEnabled] = useState(false);
 
   const channelRef = useRef<any>(null);
-  const stateRef = useRef({ toppings, submissions, notices, status });
-  
   // CRITICAL FIX: Track active routing dynamically for real-time sound routing
   const routeRef = useRef(route);
-
-  useEffect(() => {
-    stateRef.current = { toppings, submissions, notices, status };
-  }, [toppings, submissions, notices, status]);
+  const ownOrderIdsRef = useRef<string[]>(ownOrderIds);
 
   useEffect(() => {
     routeRef.current = route;
   }, [route]);
 
   useEffect(() => {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ toppings, submissions, notices }));
-  }, [toppings, submissions, notices]);
+    ownOrderIdsRef.current = ownOrderIds;
+  }, [ownOrderIds]);
 
   useEffect(() => {
-    const handlePop = () => setRoute(getCurrentRoute());
-    window.addEventListener('popstate', handlePop);
-    return () => window.removeEventListener('popstate', handlePop);
-  }, []);
+    const fetchData = async () => {
+      const [toppingData, orderData] = await Promise.all([
+        supabase.from('toppings').select('*').order('created_at', { ascending: true }),
+        supabase.from('orders').select('*').order('created_at', { ascending: false }),
+      ]);
 
-  // Real-time synchronization
-  useEffect(() => {
-    const channel = supabase.channel('pizza-party', {
-      config: { broadcast: { self: false } }
-    });
-
-    channel
-      .on('broadcast', { event: 'state_sync' }, ({ payload }) => {
-        if (payload.toppings) setToppings(payload.toppings);
-        if (payload.submissions) setSubmissions(payload.submissions);
-        if (payload.notices) setNotices(payload.notices);
-        if (payload.status) setStatus(payload.status);
-      })
-      .on('broadcast', { event: 'reset_party' }, () => {
-        window.localStorage.removeItem(STORAGE_KEY);
-        setToppings(defaultToppings);
-        setSubmissions([]);
-        setNotices([]);
-        setStatus("The party has been reset! Ready to take new orders.");
-      })
-      .on('broadcast', { event: 'request_state' }, () => {
-        if (routeRef.current === 'admin') {
-          broadcastNewState(stateRef.current);
-        }
-      })
-      .on('broadcast', { event: 'pizza_ready_sound' }, () => {
-        // Play ready ding only on the Guest/User view
-        if (routeRef.current === 'user') {
-          playReadySound();
-        }
-      })
-      .on('broadcast', { event: 'new_order_sound' }, () => {
-        // Play order chime only on the Host/Admin dashboard
-        if (routeRef.current === 'admin') {
-          playAdminSound();
-        }
-      });
-
-    channel.subscribe((status) => {
-      if (status === 'SUBSCRIBED' && routeRef.current === 'user') {
-        void channel.send({
-          type: 'broadcast',
-          event: 'request_state',
-        });
+      if (toppingData.data) {
+        setToppings(toppingData.data.map((item: any) => ({
+          id: item.id,
+          name: item.name,
+          color: item.color,
+        })));
       }
-    });
 
-    channelRef.current = channel;
-
-    return () => {
-      void supabase.removeChannel(channel);
+      if (orderData.data) {
+        setSubmissions(orderData.data.map((item: any) => ({
+          id: item.id,
+          guestName: item.guest_name,
+          toppings: item.toppings ?? [],
+          timestamp: new Date(item.created_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }),
+          ready: item.ready,
+          vegan: Boolean(item.vegan),
+        })));
+      }
     };
+
+    if (!missingSupabaseConfig) {
+      void fetchData();
+
+      const handlePop = () => setRoute(getCurrentRoute());
+      window.addEventListener('popstate', handlePop);
+
+      const channel = supabase
+        .channel('pizza-party-db')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'toppings' }, (payload) => {
+          if (payload.eventType === 'INSERT') {
+            const item = payload.new as any;
+            setToppings((current) => [...current, { id: item.id, name: item.name, color: item.color }]);
+          } else if (payload.eventType === 'UPDATE') {
+            const item = payload.new as any;
+            setToppings((current) => current.map((topping) => topping.id === item.id
+              ? { id: item.id, name: item.name, color: item.color }
+              : topping));
+          } else if (payload.eventType === 'DELETE') {
+            const item = payload.old as any;
+            setToppings((current) => current.filter((topping) => topping.id !== item.id));
+          }
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, (payload) => {
+          if (payload.eventType === 'INSERT') {
+            const item = payload.new as any;
+            setSubmissions((current) => [{
+              id: item.id,
+              guestName: item.guest_name,
+              toppings: item.toppings ?? [],
+              timestamp: new Date(item.created_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }),
+              ready: item.ready,
+              vegan: Boolean(item.vegan),
+            }, ...current]);
+            if (routeRef.current === 'admin') playAdminSound();
+          } else if (payload.eventType === 'UPDATE') {
+            const item = payload.new as any;
+            setSubmissions((current) => current.map((submission) => submission.id === item.id
+              ? {
+                  id: item.id,
+                  guestName: item.guest_name,
+                  toppings: item.toppings ?? [],
+                  timestamp: new Date(item.created_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }),
+                  ready: item.ready,
+                  vegan: Boolean(item.vegan),
+                }
+              : submission));
+            if (item.ready && routeRef.current === 'user' && ownOrderIdsRef.current.includes(item.id)) {
+              playReadySound();
+              setStatus(s.readyStatus(item.guest_name));
+              setConfirmedOrder((current) => current?.id === item.id
+                ? { id: current.id, guestName: current.guestName, toppings: current.toppings, timestamp: current.timestamp, ready: true, vegan: current.vegan }
+                : current);
+            }
+          } else if (payload.eventType === 'DELETE') {
+            const item = payload.old as any;
+            setSubmissions((current) => current.filter((submission) => submission.id !== item.id));
+          }
+        });
+
+      channel.subscribe();
+      channelRef.current = channel;
+
+      return () => {
+        window.removeEventListener('popstate', handlePop);
+        void supabase.removeChannel(channel);
+      };
+    }
   }, []);
 
-  const broadcastNewState = (updated: {
-    toppings: Topping[];
-    submissions: Submission[];
-    notices: ReadyNotice[];
-    status: string;
-  }) => {
-    if (channelRef.current) {
-      void channelRef.current.send({
-        type: 'broadcast',
-        event: 'state_sync',
-        payload: updated,
-      });
+  const handleAdminUnlock = (event: React.FormEvent) => {
+    event.preventDefault();
+
+    if (!adminPasscode) {
+      setGateError(s.adminPasscodeNotConfigured);
+      return;
     }
+
+    if (adminPasscodeInput !== adminPasscode) {
+      setGateError(s.incorrectPasscode);
+      return;
+    }
+
+    window.sessionStorage.setItem('pizza-admin-unlocked', 'true');
+    setAdminUnlocked(true);
+    setAdminPasscodeInput('');
+    setGateError('');
   };
 
   const navigate = (nextRoute: 'user' | 'admin') => {
@@ -244,27 +272,75 @@ export default function App() {
   // Count total pizzas ordered (from submissions)
   const totalPizzas = submissions.length;
 
-  const toggleSelection = (toppingId: number) => {
+  const toggleSelection = (toppingId: string) => {
     setSelectedToppings((prev) =>
       prev.includes(toppingId) ? prev.filter((item) => item !== toppingId) : [...prev, toppingId],
     );
   };
 
-  const enableSoundsClick = () => {
-    setSoundEnabled(true);
-    playAdminSound();
+  const handleSurpriseMe = async () => {
+    if (toppings.length === 0) return;
+
+    const shuffled = [...toppings].sort(() => Math.random() - 0.5);
+    const count = 1 + Math.floor(Math.random() * Math.min(4, shuffled.length));
+    const chosenToppings = shuffled.slice(0, count);
+
+    setSelectedToppings(chosenToppings.map((topping) => topping.id));
+    setSurpriseLoading(true);
+    setSurpriseResult({
+      toppings: chosenToppings.map((topping) => topping.name),
+      funnyLine: s.surpriseFallback,
+    });
+
+    try {
+      const response = await fetch('/api/surprise', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          toppings: chosenToppings.map((topping) => topping.name),
+        }),
+      });
+
+      if (!response.ok) throw new Error(`Surprise request failed: ${response.status}`);
+
+      const result = await response.json() as { text?: string };
+      const text = result.text?.trim();
+
+      setSurpriseResult({
+        toppings: chosenToppings.map((topping) => topping.name),
+        funnyLine: text || s.surpriseFallbackSentences[
+          Math.floor(Math.random() * s.surpriseFallbackSentences.length)
+        ],
+      });
+    } catch (_error) {
+      setSurpriseResult({
+        toppings: chosenToppings.map((topping) => topping.name),
+        funnyLine: s.surpriseFallbackSentences[
+          Math.floor(Math.random() * s.surpriseFallbackSentences.length)
+        ],
+      });
+    } finally {
+      setSurpriseLoading(false);
+    }
   };
 
-  const handleSubmitChoice = (event: React.FormEvent) => {
+  const handleAcceptSurprise = () => {
+    setSurpriseResult(null);
+  };
+
+  const handleSubmitChoice = async (event: React.FormEvent) => {
     event.preventDefault();
 
     if (!guestName.trim()) {
-      setStatus('Could you tell us your name first? 😊');
+      setNameError(true);
+      setStatus(s.emptyName);
       return;
     }
 
+    setNameError(false);
+
     if (selectedToppings.length === 0) {
-      setStatus("Don't forget to pick at least one topping!");
+      setStatus(s.noToppingsSelected);
       return;
     }
 
@@ -272,183 +348,217 @@ export default function App() {
       .filter((topping) => selectedToppings.includes(topping.id))
       .map((topping) => topping.name);
 
-    const newSubmission: Submission = {
-      id: Date.now(),
-      guestName: guestName.trim(),
+    const { data, error } = await supabase.from('orders').insert({
+      guest_name: guestName.trim(),
       toppings: chosenToppingNames,
-      timestamp: new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }),
       ready: false,
-    };
+      vegan: isVegan,
+    }).select().single();
 
-    const nextSubmissions = [newSubmission, ...submissions];
-    const newStatus = `Hooray! ${guestName.trim()}'s order is now in the oven queue.`;
+    if (error) {
+      setStatus(s.orderSendError(error.message));
+      return;
+    }
 
-    setSubmissions(nextSubmissions);
-    setStatus(newStatus);
+    setConfirmedOrder({
+      id: data.id,
+      guestName: data.guest_name,
+      toppings: data.toppings ?? [],
+      timestamp: new Date(data.created_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }),
+      ready: data.ready,
+      vegan: Boolean(data.vegan),
+    });
+    const nextOwnOrderIds = [...ownOrderIdsRef.current.filter((id) => id !== data.id), data.id];
+    ownOrderIdsRef.current = nextOwnOrderIds;
+    setOwnOrderIds(nextOwnOrderIds);
+    window.sessionStorage.setItem('pizza-own-order-ids', JSON.stringify(nextOwnOrderIds));
+    setStatus(s.orderSubmittedStatus(guestName.trim()));
     setGuestName('');
     setSelectedToppings([]);
-
-    broadcastNewState({ toppings, submissions: nextSubmissions, notices, status: newStatus });
-    
-    if (channelRef.current) {
-      void channelRef.current.send({
-        type: 'broadcast',
-        event: 'new_order_sound',
-      });
-    }
+    setIsVegan(false);
   };
 
-  const handleAddTopping = (event: React.FormEvent) => {
+  const handleAddTopping = async (event: React.FormEvent) => {
     event.preventDefault();
 
     const value = newTopping.trim();
     if (!value) {
-      setStatus('Please enter the name of the topping you want to add.');
+      setStatus(s.toppingNameRequired);
       return;
     }
 
-    const newItem: Topping = {
-      id: Date.now(),
+    const { error } = await supabase.from('toppings').insert({
       name: value,
       color: toppingColors[toppings.length % toppingColors.length],
-    };
+    });
 
-    const nextToppings = [...toppings, newItem];
-    const newStatus = `Added "${value}" to the toppings selection.`;
-
-    setToppings(nextToppings);
-    setNewTopping('');
-    setStatus(newStatus);
-
-    broadcastNewState({ toppings: nextToppings, submissions, notices, status: newStatus });
-  };
-
-  const handleDeleteTopping = (toppingId: number) => {
-    const deletedTopping = toppings.find(t => t.id === toppingId);
-    const nextToppings = toppings.filter((topping) => topping.id !== toppingId);
-    const newStatus = deletedTopping 
-      ? `Removed "${deletedTopping.name}" from the available toppings.`
-      : 'Removed topping.';
-    
-    setToppings(nextToppings);
-    setSelectedToppings((prev) => prev.filter((id) => id !== toppingId));
-    setStatus(newStatus);
-
-    broadcastNewState({ toppings: nextToppings, submissions, notices, status: newStatus });
-  };
-
-  const handleNotifyReady = (submissionId: number) => {
-    const submission = submissions.find((item) => item.id === submissionId);
-    
-    if (!submission || submission.ready) {
+    if (error) {
+      setStatus(s.toppingAddError(error.message));
       return;
     }
 
-    const nextSubmissions = submissions.map((item) =>
-      item.id === submissionId ? { ...item, ready: true } : item,
-    );
+    setNewTopping('');
+    setStatus(s.toppingAddedStatus(value));
+  };
 
-    const notice: ReadyNotice = {
-      id: Date.now(),
-      message: `🔔 Ding! ${submission.guestName}'s pizza is ready!`,
-      timestamp: new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }),
-    };
+  const handleDeleteTopping = async (toppingId: string) => {
+    const deletedTopping = toppings.find(t => t.id === toppingId);
+    const { error } = await supabase.from('toppings').delete().eq('id', toppingId);
 
-    const nextNotices = [notice, ...notices].slice(0, 5);
-    const newStatus = `Hot and fresh! ${submission.guestName}'s pizza is ready!`;
+    if (error) {
+      setStatus(s.toppingRemoveError(error.message));
+      return;
+    }
 
-    setSubmissions(nextSubmissions);
-    setNotices(nextNotices);
-    setStatus(newStatus);
+    setSelectedToppings((prev) => prev.filter((id) => id !== toppingId));
+    setStatus(deletedTopping ? s.toppingRemovedStatus(deletedTopping.name) : s.toppingRemoved);
+  };
 
-    broadcastNewState({ toppings, submissions: nextSubmissions, notices: nextNotices, status: newStatus });
-    
-    if (channelRef.current) {
-      void channelRef.current.send({
-        type: 'broadcast',
-        event: 'pizza_ready_sound',
-      });
+  const handleNotifyReady = async (submissionId: string) => {
+    const submission = submissions.find((item) => item.id === submissionId);
+    if (!submission || submission.ready) return;
+
+    const { error } = await supabase
+      .from('orders')
+      .update({ ready: true })
+      .eq('id', submissionId);
+
+    if (error) {
+      setStatus(s.readyError(error.message));
+      return;
     }
   };
 
-  const handleResetParty = () => {
-    if (window.confirm("Are you sure you want to clear all requests and start a fresh Pizza Night? 🍕")) {
-      window.localStorage.removeItem(STORAGE_KEY);
-      
-      const nextToppings = defaultToppings;
-      setToppings(nextToppings);
-      setSubmissions([]);
-      setNotices([]);
-      setStatus("The board has been cleared! Ready for a new pizza round.");
+  const handleResetParty = async () => {
+    if (window.confirm(s.resetConfirmation)) {
+      const { error } = await supabase
+        .from('orders')
+        .delete()
+        .not('id', 'is', null);
 
-      if (channelRef.current) {
-        void channelRef.current.send({
-          type: 'broadcast',
-          event: 'reset_party',
-        });
+      if (error) {
+        setStatus(s.resetError(error.message));
+        return;
       }
+
+      setSubmissions([]);
+      setStatus(s.resetStatus);
     }
   };
+
+  const enableSoundsClick = () => {
+    setSoundEnabled(true);
+    playAdminSound();
+  };
+
+  if (missingSupabaseConfig) {
+    return (
+      <div className="app-shell">
+        <section className="card" style={{ maxWidth: '620px', margin: '80px auto' }}>
+          <div className="card-header"><h2>{s.supabaseConfigTitle}</h2></div>
+          <p>{s.supabaseConfigMessage}</p>
+        </section>
+      </div>
+    );
+  }
+
+  if (!supabase) return null;
 
   return (
     <div className="app-shell">
       <header className="hero-card">
         <div>
-          <p className="eyebrow">Select & Slice</p>
-          <h1>Pizza Party Picks</h1>
-          <p className="subtitle">Choose your toppings, submit your customized slice, and we will get it in the oven!</p>
+          <p className="eyebrow">{s.eyebrow}</p>
+          <h1>{s.appTitle}</h1>
+          <p className="subtitle">{s.subtitle}</p>
         </div>
         {route === 'admin' ? (
           <div className="hero-actions">
-            <button className="pill" onClick={() => navigate('user')}>
-              Guest View
-            </button>
-            <button className="pill active" onClick={() => navigate('admin')}>
-              Host Dashboard
-            </button>
+            <button className="pill" onClick={() => navigate('user')}>{s.guestView}</button>
+            <button className="pill active" onClick={() => navigate('admin')}>{s.hostDashboard}</button>
           </div>
         ) : null}
       </header>
 
       <section className="status-banner">{status}</section>
 
-      {route === 'user' ? (
+      {route === 'user' && !soundEnabled ? (
+        <button type="button" className="ghost-btn" onClick={enableSoundsClick} style={{ marginBottom: '16px' }}>{s.enableSounds}</button>
+      ) : null}
+
+      {route === 'admin' && !adminUnlocked ? (
+        <section className="card" style={{ maxWidth: '480px', margin: '40px auto' }}>
+          <div className="card-header"><h2>{s.hostAccess}</h2></div>
+          <form onSubmit={handleAdminUnlock} className="stack">
+            <label>
+              <span>{s.adminPasscode}</span>
+              <input
+                type="password"
+                value={adminPasscodeInput}
+                onChange={(event) => setAdminPasscodeInput(event.target.value)}
+                placeholder={s.passcodePlaceholder}
+                autoComplete="current-password"
+              />
+            </label>
+            {gateError ? <p style={{ color: '#c5221f', margin: 0 }}>{gateError}</p> : null}
+            <button className="primary-btn" type="submit">{s.unlockDashboard}</button>
+          </form>
+        </section>
+      ) : route === 'user' ? (
+        confirmedOrder ? (
+          <section className="card" style={{ maxWidth: '680px', margin: '40px auto' }}>
+            <div className="card-header">
+              <h2>{s.confirmationTitle}</h2>
+              <span>{s.confirmationSubtitle}</span>
+            </div>
+            <div className="confirmation-order">
+              <strong dir="auto">{confirmedOrder.guestName}</strong>
+              <p dir="auto">{confirmedOrder.toppings.join(', ') || s.plainPizza}</p>
+              {confirmedOrder.vegan ? <span className="vegan-pill">{s.veganBadge}</span> : null}
+              <span>{confirmedOrder.timestamp}</span>
+            </div>
+            <button type="button" className="primary-btn" onClick={() => setConfirmedOrder(null)}>{s.newOrder}</button>
+          </section>
+          
+        ) : (
         <div className="grid-layout">
           <section className="card">
             <div className="card-header">
-              <h2>Build Your Pizza</h2>
-              <span>
-                {totalPizzas === 0 
-                  ? 'No pizzas ordered yet' 
-                  : totalPizzas === 1 
-                  ? '1 pizza ordered' 
-                  : `${totalPizzas} pizzas ordered`}
-              </span>
+              <h2>{s.buildPizza}</h2>
+              <span>{s.orderCount(totalPizzas)}</span>
             </div>
 
             <div className="notice-stack">
-              {notices.length === 0 ? (
-                <p className="muted">The oven is preheating... 🔥</p>
-              ) : (
-                notices.slice(0, 3).map((notice) => (
-                  <div key={notice.id} className="notice-pill">
-                    <strong>{notice.message}</strong>
-                    <span>{notice.timestamp}</span>
-                  </div>
-                ))
-              )}
+              {submissions.filter((submission) => submission.ready).slice(0, 3).map((submission) => (
+                <div key={submission.id} className="notice-pill">
+                  <strong dir="auto">{s.readyNotice(submission.guestName)}</strong>
+                  <span>{submission.timestamp}</span>
+                </div>
+              ))}
             </div>
 
             <form onSubmit={handleSubmitChoice} className="stack">
               <label>
-                <span>What is your name?</span>
-                <input value={guestName} onChange={(event) => setGuestName(event.target.value)} placeholder="Enter your name... ✨" />
+                <span>{s.nameLabel}</span>
+                <input
+                  value={guestName}
+                  onChange={(event) => {
+                    setGuestName(event.target.value);
+                    if (event.target.value.trim()) setNameError(false);
+                  }}
+                  placeholder={s.namePlaceholder}
+                  maxLength={40}
+                  dir="auto"
+                  aria-invalid={nameError}
+                  style={nameError ? { borderColor: '#c5221f', backgroundColor: '#fff5f5', boxShadow: '0 0 0 3px rgba(197,34,31,.12)' } : undefined}
+                />
               </label>
+              {nameError ? <p role="alert" style={{ color: '#c5221f', margin: 0 }}>{s.emptyName}</p> : null}
 
               <div className="pizza-card">
                 <div className="pizza-title" style={{ marginBottom: '12px' }}>
                   <span className="dot" style={{ backgroundColor: toppingColors[0] }} />
-                  <span style={{ fontWeight: 600, color: '#4a4238' }}>Toppings Bar</span>
+                  <span style={{ fontWeight: 600, color: '#4a4238' }}>{s.toppingsBar}</span>
                 </div>
 
                 <div className="topping-list">
@@ -458,159 +568,113 @@ export default function App() {
                       type="button"
                       className={`topping-option ${selectedToppings.includes(topping.id) ? 'selected' : ''}`}
                       style={{ borderColor: selectedToppings.includes(topping.id) ? topping.color : '#eae5dc' }}
-                      onClick={() => {
-                        toggleSelection(topping.id);
-                      }}
+                      onClick={() => toggleSelection(topping.id)}
                     >
                       <span className="chip-name">
                         <span className="dot" style={{ backgroundColor: topping.color }} />
-                        <span>{topping.name}</span>
+                        <span dir="auto">{topping.name}</span>
                       </span>
-                      <strong>{selectedToppings.includes(topping.id) ? 'Selected ✓' : 'Add'}</strong>
+                      <strong>{selectedToppings.includes(topping.id) ? s.selected : s.add}</strong>
                     </button>
                   ))}
                 </div>
               </div>
 
-              {/* Friendly, dynamic submission button helper */}
-              <button 
-                className="primary-btn" 
-                type="submit"
-                style={{
-                  backgroundColor: !guestName.trim() ? '#8e8476' : '#443c33',
-                  transition: 'background-color 0.3s ease'
-                }}
-              >
-                {!guestName.trim() ? 'Tell us your name first! 🍕' : "Send to Chef's Board 🍕"}
+              <button type="button" className="ghost-btn" onClick={handleSurpriseMe} disabled={surpriseLoading}>
+                {surpriseLoading ? s.surpriseLoading : s.surpriseMe}
               </button>
+
+              {surpriseResult ? (
+                <div className="surprise-result">
+                  <p dir="auto"><strong>{surpriseResult.funnyLine}</strong></p>
+                  <p dir="auto">{surpriseResult.toppings.join(', ')}</p>
+                  <div className="inline-actions">
+                    <button type="button" className="primary-btn" onClick={handleAcceptSurprise}>{s.surpriseAccept}</button>
+                    <button type="button" className="ghost-btn" onClick={handleSurpriseMe} disabled={surpriseLoading}>{s.surpriseAnother}</button>
+                  </div>
+                </div>
+              ) : null}
+
+              <label className="vegan-toggle">
+                <input type="checkbox" checked={isVegan} onChange={(event) => setIsVegan(event.target.checked)} />
+                <span>{s.veganPizza}</span>
+              </label>
+
+              <div className="order-summary">
+                <h3>{s.orderSummary}</h3>
+                <p><strong>{s.summaryName}:</strong> <span dir="auto">{guestName.trim() || '—'}</span></p>
+                <p><strong>{s.summaryToppings}:</strong> <span dir="auto">{toppings.filter((topping) => selectedToppings.includes(topping.id)).map((topping) => topping.name).join(', ') || s.plainPizza}</span></p>
+                <p><strong>{s.summaryVegan}:</strong> {isVegan ? s.yes : s.no}</p>
+              </div>
+
+              <div className="sticky-send-bar">
+                <button className="primary-btn" type="submit">{s.stickySendOrder}</button>
+              </div>
             </form>
           </section>
-
-          <section className="card">
-            <div className="card-header">
-              <h2>Who's Ordered</h2>
-              <span>Oven Queue Preview</span>
-            </div>
-            <div className="results-list">
-              {submissions.length === 0 ? (
-                <p className="muted">No orders submitted yet. Be the first to order!</p>
-              ) : (
-                submissions.map((submission) => (
-                  <div key={submission.id} className="submission-row">
-                    <div>
-                      export default string;
-                      <strong>{submission.guestName}</strong>
-                      <p>{submission.toppings.length > 0 ? submission.toppings.join(', ') : 'Plain Cheese Pizza'}</p>
-                    </div>
-                    <span>{submission.timestamp}</span>
-                  </div>
-                ))
-              )}
-            </div>
-          </section>
-        </div>
+          </div>
+        )
       ) : (
         <div className="grid-layout">
           <section className="card">
             <div className="card-header">
-              <h2>Host Dashboard</h2>
-              <span>Manage Toppings Menu</span>
+              <h2>{s.hostDashboard}</h2>
+              <span>{s.manageToppings}</span>
             </div>
 
             <div className="stack">
-              <div 
-                style={{
-                  background: soundEnabled ? '#e6f4ea' : '#fce8e6',
-                  color: soundEnabled ? '#137333' : '#c5221f',
-                  padding: '12px 16px',
-                  borderRadius: '12px',
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  fontWeight: '600',
-                  fontSize: '0.9rem',
-                  border: `1px solid ${soundEnabled ? '#81c995' : '#f28b82'}`
-                }}
-              >
-                <span>{soundEnabled ? '🔔 Alert Sounds Active' : '🔇 Audio Blocked by Browser'}</span>
-                {!soundEnabled && (
-                  <button 
-                    type="button" 
-                    onClick={enableSoundsClick}
-                    style={{
-                      background: '#c5221f',
-                      color: '#fff',
-                      border: 'none',
-                      padding: '6px 12px',
-                      borderRadius: '8px',
-                      cursor: 'pointer',
-                      fontSize: '0.8rem',
-                      fontWeight: 'bold'
-                    }}
-                  >
-                    Enable Sound Alerts
-                  </button>
-                )}
+              <div style={{ background: soundEnabled ? '#e6f4ea' : '#fce8e6', color: soundEnabled ? '#137333' : '#c5221f', padding: '12px 16px', borderRadius: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontWeight: '600', fontSize: '0.9rem', border: `1px solid ${soundEnabled ? '#81c995' : '#f28b82'}` }}>
+                <span>{soundEnabled ? s.soundActive : s.soundBlocked}</span>
+                {!soundEnabled && <button type="button" onClick={enableSoundsClick} style={{ background: '#c5221f', color: '#fff', border: 'none', padding: '6px 12px', borderRadius: '8px', cursor: 'pointer', fontSize: '0.8rem', fontWeight: 'bold' }}>{s.enableSounds}</button>}
               </div>
 
-              <form onSubmit={handleAddTopping} className="stack">
-                <label>
-                  <span>Add a new topping to the menu</span>
-                  <input value={newTopping} onChange={(event) => setNewTopping(event.target.value)} placeholder="e.g. Fresh Mushrooms" />
-                </label>
-                <button className="primary-btn" type="submit">Add Topping</button>
-              </form>
+              {!adminUnlocked ? (
+                <form onSubmit={handleAdminUnlock} className="stack">
+                  <label><span>{s.adminPasscode}</span><input type="password" value={adminPasscodeInput} onChange={(event) => setAdminPasscodeInput(event.target.value)} placeholder={s.adminPasscodePlaceholder} /></label>
+                  {gateError && <p className="error-message">{gateError}</p>}
+                  <button className="primary-btn" type="submit">{s.unlockDashboard}</button>
+                </form>
+              ) : (
+                <>
+                  <form onSubmit={handleAddTopping} className="stack">
+                    <label><span>{s.addToppingLabel}</span><input value={newTopping} onChange={(event) => setNewTopping(event.target.value)} placeholder={s.addToppingPlaceholder} /></label>
+                    <button className="primary-btn" type="submit">{s.addTopping}</button>
+                  </form>
 
-              <div className="menu-section">
-                <h3>Available Toppings</h3>
-                <div className="chip-list">
-                  {toppings.map((topping) => (
-                    <div key={topping.id} className="chip-row">
-                      <span className="chip-name">
-                        <span className="dot" style={{ backgroundColor: topping.color }} />
-                        {topping.name}
-                      </span>
-                      <button type="button" className="ghost-btn danger" onClick={() => handleDeleteTopping(topping.id)}>
-                        Remove
-                      </button>
+                  <div className="menu-section">
+                    <h3>{s.availableToppings}</h3>
+                    <div className="chip-list">
+                      {toppings.map((topping) => (
+                        <div key={topping.id} className="chip-row">
+                          <span className="chip-name"><span className="dot" style={{ backgroundColor: topping.color }} /><span dir="auto">{topping.name}</span></span>
+                          <button type="button" className="ghost-btn danger" onClick={() => handleDeleteTopping(topping.id)}>{s.remove}</button>
+                        </div>
+                      ))}
                     </div>
-                  ))}
-                </div>
-              </div>
-              
-              <div className="reset-container">
-                <button type="button" className="reset-btn" onClick={handleResetParty}>
-                  Reset Pizza Night
-                </button>
-              </div>
+                  </div>
+
+                  <div className="reset-container"><button type="button" className="reset-btn" onClick={handleResetParty}>{s.resetParty}</button></div>
+                </>
+              )}
             </div>
           </section>
 
           <section className="card">
-            <div className="card-header">
-              <h2>The Oven Queue</h2>
-              <span>Active Orders</span>
-            </div>
+            <div className="card-header"><h2>{s.ovenQueue}</h2><span>{s.activeOrders}</span></div>
             <div className="results-list">
               {submissions.length === 0 ? (
-                <p className="muted">No active pizza orders yet. Fire up the oven! 🔥</p>
+                <p className="muted">{s.noActiveOrders}</p>
               ) : (
-                submissions.slice(0, 8).map((submission) => (
+                submissions.map((submission) => (
                   <div key={submission.id} className="submission-row">
-                    <div>
-                      <strong>{submission.guestName}</strong>
-                      <p>{submission.toppings.join(', ') || 'Plain Cheese Pizza'}</p>
-                      {submission.ready ? <span className="ready-pill">Baked</span> : null}
+                    <div className="order-details">
+                      <strong dir="auto">{submission.guestName}</strong>
+                      <p dir="auto">{submission.toppings.join(', ') || s.plainPizza}</p>
+                      {submission.vegan ? <span className="vegan-pill">{s.veganBadge}</span> : null}
+                      {submission.ready ? <span className="ready-pill">{s.baked}</span> : null}
                     </div>
                     <div className="inline-actions">
-                      <button 
-                        type="button" 
-                        className="ghost-btn" 
-                        onClick={() => handleNotifyReady(submission.id)}
-                        disabled={submission.ready}
-                      >
-                        {submission.ready ? 'Served' : 'Mark Ready'}
-                      </button>
+                      <button type="button" className="ghost-btn" onClick={() => handleNotifyReady(submission.id)} disabled={submission.ready}>{submission.ready ? s.served : s.markReady}</button>
                       <span>{submission.timestamp}</span>
                     </div>
                   </div>

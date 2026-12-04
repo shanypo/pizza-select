@@ -229,6 +229,7 @@ input:focus {
   max-height: 280px;
   overflow-y: auto;
   padding-inline-end: 4px;
+  margin-bottom: 0;
 }
 
 /* Minimalist elegant interactive cards */
@@ -492,6 +493,8 @@ button.ghost-btn:not(.danger) {
   border: 1.5px solid #dce8dc;
   border-radius: 12px;
   background: #f7fbf7;
+  margin-top: 12px;
+  margin-bottom: 4px;
 }
 
 .vegan-toggle input {
@@ -544,8 +547,8 @@ button.ghost-btn:not(.danger) {
   margin-inline: -28px;
   padding: 12px 28px;
   padding-bottom: calc(12px + env(safe-area-inset-bottom));
-  background: rgba(255, 255, 255, 0.96);
-  border-top: 1px solid #eae5dc;
+  background: linear-gradient(to bottom, transparent 0, var(--card) 16px);
+  border-top: none;
   margin-top: 16px;
 }
 
@@ -557,7 +560,7 @@ button.ghost-btn:not(.danger) {
   display: grid;
   gap: 8px;
   min-width: 0;
-  padding: 8px;
+  padding: 10px 12px;
 }
 
 .surprise-result p {
@@ -571,10 +574,14 @@ button.ghost-btn:not(.danger) {
   overflow-wrap: anywhere;
 }
 
+.surprise-copy p:first-child {
+  font-size: 14px;
+}
+
 .surprise-copy p:last-child {
   margin-top: 2px;
   color: var(--ink);
-  font-size: 0.9rem;
+  font-size: 13px;
 }
 
 .surprise-actions {
@@ -586,9 +593,10 @@ button.ghost-btn:not(.danger) {
 
 .surprise-actions .primary-btn,
 .surprise-actions .ghost-btn {
-  min-height: 44px;
+  min-height: 40px;
   width: 100%;
-  padding: 8px 10px;
+  padding: 8px 14px;
+  font-size: 14px;
 }
 
 .surprise-button {
@@ -596,6 +604,8 @@ button.ghost-btn:not(.danger) {
   min-height: 48px;
   height: 48px;
   text-align: center;
+  margin-top: 16px;
+  position: static;
 }
 
 .surprise-loading {
@@ -703,7 +713,7 @@ button.ghost-btn:not(.danger) {
   }
 
   .surprise-slot {
-    min-height: 190px;
+    min-height: 0;
   }
 
   .surprise-slot:empty {
@@ -875,7 +885,7 @@ button.ghost-btn:not(.danger) {
 }
 
 .surprise-slot {
-  min-height: 150px;
+  min-height: 0;
   display: grid;
   align-items: start;
 }
@@ -886,7 +896,7 @@ button.ghost-btn:not(.danger) {
 
 @media (max-width: 800px) {
   .surprise-slot {
-    min-height: 190px;
+    min-height: 0;
   }
 }
 
@@ -946,4 +956,5 @@ button.ghost-btn.danger {
 
 .vegan-toggle {
   margin-top: 12px;
+  margin-bottom: 4px;
 }

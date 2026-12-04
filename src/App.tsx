@@ -287,10 +287,7 @@ export default function App() {
 
     setSelectedToppings(chosenToppings.map((topping) => topping.id));
     setSurpriseLoading(true);
-    setSurpriseResult({
-      toppings: chosenToppings.map((topping) => topping.name),
-      funnyLine: s.surpriseFallback,
-    });
+    setSurpriseResult(null);
 
     try {
       const response = await fetch('/api/surprise', {
@@ -581,10 +578,16 @@ export default function App() {
               </div>
 
               <button type="button" className="ghost-btn" onClick={handleSurpriseMe} disabled={surpriseLoading}>
-                {surpriseLoading ? s.surpriseLoading : s.surpriseMe}
+                {s.surpriseMe}
               </button>
 
-              {surpriseResult ? (
+              {surpriseLoading ? (
+                <div className="surprise-loading" aria-label="loading" role="status">
+                  <span />
+                  <span />
+                  <span />
+                </div>
+              ) : surpriseResult ? (
                 <div className="surprise-result">
                   <p dir="auto"><strong>{surpriseResult.funnyLine}</strong></p>
                   <p dir="auto">{surpriseResult.toppings.join(', ')}</p>

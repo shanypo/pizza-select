@@ -68,7 +68,7 @@ export default async function handler(request: any, response: any) {
     const prompt = `כתוב משפט עברי קצר, מצחיק, מקורי ומובן, על פיצה עם התוספות הבאות: ${toppings.join(', ')}. המשפט חייב להכיל לכל היותר 12 מילים, ולהיות משפט אחד בלבד ללא כותרות, מרכאות או תיאור נוסף.`;
 
     const geminiResponse = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -83,7 +83,21 @@ export default async function handler(request: any, response: any) {
     );
 
     if (!geminiResponse.ok) {
-      throw new Error('Gemini request failed');
+      const errorPayload = await geminiResponse.json().catch(() => null) as
+        | { error?: { message?: string } }
+        | null;
+      const googleMessage = errorPayload?.error?.message?.trim() || 'Unknown Gemini API error';
+
+      console.error('Gemini API error', {
+        status: geminiResponse.status,
+        message: googleMessage,
+      });
+
+      response.status(geminiResponse.status).json({
+        status: geminiResponse.status,
+        error: googleMessage,
+      });
+      return;
     }
 
     const payload = await geminiResponse.json() as {

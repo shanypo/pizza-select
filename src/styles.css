@@ -1,26 +1,35 @@
 :root {
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --tomato: #D93F2B;
+  --tomato-dark: #B8321F;
+  --cheese: #FFC445;
+  --basil: #3F8F4E;
+  --cream: #FFF6E5;
+  --card: #FFFFFF;
+  --border: #F0DFC0;
+  --ink: #3A1F14;
+  font-family: "Rubik", system-ui, sans-serif;
   line-height: 1.6;
   font-weight: 400;
-  color: #2e2a25;
-  background-color: #fcfbf9;
-}
-
-* {
-  box-sizing: border-box;
+  color: var(--ink);
+  background-color: var(--cream);
 }
 
 body {
-  margin: 0;
-  min-height: 100vh;
-  /* Soft warm slate and elegant linen backdrop */
-  background: radial-gradient(circle at 10% 20%, #faf8f5 0%, #f4f0ea 100%);
+  background: var(--cream);
+}
+
+h1, h2, .eyebrow {
+  font-family: "Secular One", "Rubik", sans-serif;
+}
+
+h1 {
+  font-family: "Secular One", "Rubik", sans-serif;
 }
 
 button,
 input {
-  font: inherit;
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  font-family: "Rubik", system-ui, sans-serif;
+  font-size: 16px;
 }
 
 #root {
@@ -43,8 +52,8 @@ input {
 
 /* Elegant Warm Oak and Rich Deep Slate Header */
 .hero-card {
-  background: linear-gradient(135deg, #2d2922 0%, #1c1914 100%);
-  color: #f7f5f0;
+  background: linear-gradient(135deg, #E24A33, #C23220);
+  color: var(--cream);
   padding: 36px 32px;
   margin-bottom: 24px;
   display: flex;
@@ -59,7 +68,7 @@ input {
   letter-spacing: 0.2em;
   font-size: 0.72rem;
   font-weight: 700;
-  color: #d4af37; /* Champagne Gold accent */
+  color: var(--cheese); /* Champagne Gold accent */
   margin: 0 0 10px;
 }
 
@@ -68,7 +77,6 @@ h1 {
   font-size: 2.2rem;
   font-weight: 800;
   letter-spacing: -0.02em;
-  font-family: Georgia, Cambria, "Times New Roman", Times, serif; /* Elegant title font */
 }
 
 .subtitle {
@@ -154,7 +162,6 @@ h1 {
   font-size: 1.3rem;
   font-weight: 700;
   color: #3d352b;
-  font-family: Georgia, serif;
 }
 
 .card-header span {
@@ -196,11 +203,13 @@ input:focus {
 
 /* Elegant Solid Primary Button */
 .primary-btn {
+  width: 100%;
+  min-height: 52px;
   border: none;
   border-radius: 10px;
   padding: 12px 18px;
-  background: #443c33;
-  color: #faf9f6;
+  background: var(--tomato);
+  color: #FFFFFF;
   cursor: pointer;
   font-weight: 600;
   font-size: 0.98rem;
@@ -208,8 +217,7 @@ input:focus {
 }
 
 .primary-btn:hover {
-  background: #5c5246;
-  transform: translateY(-1px);
+  background: var(--tomato-dark);
 }
 
 .primary-btn:active {
@@ -226,8 +234,8 @@ input:focus {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border: 1.5px solid #eae5dc;
-  background: #ffffff;
+  border: 1.5px solid var(--border);
+  background: var(--card);
   border-radius: 12px;
   padding: 14px 18px;
   cursor: pointer;
@@ -240,9 +248,13 @@ input:focus {
 }
 
 .topping-option.selected {
-  border-color: #8b7355;
-  background: #fbfaf5;
-  box-shadow: 0 4px 12px rgba(139, 115, 85, 0.06);
+  border: 2px solid var(--tomato);
+  background: rgba(255, 196, 69, 0.25);
+  box-shadow: none;
+}
+
+.topping-option.selected strong {
+  color: var(--basil);
 }
 
 .topping-option strong {
@@ -352,12 +364,18 @@ input:focus {
 }
 
 .ghost-btn.danger {
-  background: #fde8e8;
-  color: #9b1c1c;
+  background: var(--tomato-dark);
+  color: #FFFFFF;
 }
 
 .ghost-btn.danger:hover {
-  background: #fcd4d4;
+  background: #8F281A;
+}
+
+button.ghost-btn:not(.danger) {
+  min-height: 52px;
+  background: var(--cheese);
+  color: var(--ink);
 }
 
 .ready-pill {
@@ -450,8 +468,8 @@ input:focus {
   border: none;
   border-radius: 10px;
   padding: 12px 18px;
-  background: #a94444;
-  color: #faf9f6;
+  background: var(--tomato-dark);
+  color: #FFFFFF;
   cursor: pointer;
   font-weight: 600;
   font-size: 0.98rem;
@@ -459,7 +477,7 @@ input:focus {
 }
 
 .reset-btn:hover {
-  background: #c04d4d;
+  background: #8F281A;
   transform: translateY(-1px);
 }
 
@@ -625,6 +643,32 @@ input:focus {
     margin-inline: -20px;
     padding-inline: 20px;
   }
+
+  .hero-card {
+    padding: 20px 18px;
+  }
+
+  .status-banner {
+    margin-bottom: 16px;
+  }
+}
+
+@media (min-width: 801px) {
+  .grid-layout > .card:first-child {
+    max-width: 560px;
+    width: 100%;
+    justify-self: center;
+  }
+}
+
+.surprise-result + .vegan-toggle,
+label.vegan-toggle ~ .order-summary,
+.ghost-btn:not(.danger) {
+  font-size: 16px;
+}
+
+.topping-option + .topping-option {
+  margin-top: 0;
 }
 
 /* Gentle shake animation to guide the user's focus */
@@ -648,4 +692,80 @@ input:focus {
   display: flex;
   align-items: center;
   gap: 4px;
+}
+
+button.ghost-btn:not(.danger) {
+  min-height: 52px;
+  background: var(--cheese);
+  color: var(--ink);
+}
+
+.hero-card {
+  min-width: 0;
+}
+
+.hero-card > div {
+  min-width: 0;
+}
+
+.hero-card.guest-hero {
+  min-height: 320px;
+  justify-content: center;
+  text-align: center;
+  padding: 36px 32px;
+  background-image:
+    linear-gradient(rgba(58,31,20,0.55), rgba(58,31,20,0.75)),
+    url('/pizza-hero.jpg');
+  background-size: cover;
+  background-position: center;
+}
+
+.hero-card.guest-hero > div {
+  width: 100%;
+}
+
+.hero-card h1,
+.hero-card .subtitle {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: center;
+  text-shadow: 0 2px 8px rgba(58,31,20,0.65);
+}
+
+.hero-card h1 {
+  font-size: clamp(1.6rem, 6vw, 2.4rem);
+}
+
+.hero-card .subtitle {
+  color: #FFFFFF;
+}
+
+.ready-notice-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: var(--basil);
+  color: #FFFFFF;
+  font-size: 1.15rem;
+  overflow-wrap: anywhere;
+}
+
+.ready-notice-banner strong {
+  min-width: 0;
+}
+
+.ready-notice-banner button {
+  flex: 0 0 auto;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255,255,255,0.18);
+  color: #FFFFFF;
+  font-size: 20px;
+  cursor: pointer;
 }

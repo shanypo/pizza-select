@@ -65,7 +65,7 @@ export default async function handler(request: any, response: any) {
   }
 
   try {
-    const prompt = `כתוב משפט עברי קצר, מצחיק, מקורי ומובן, על פיצה עם התוספות הבאות: ${toppings.join(', ')}. המשפט חייב להכיל לכל היותר 12 מילים, ולהיות משפט אחד בלבד ללא כותרות, מרכאות או תיאור נוסף.`;
+    const prompt = `כתוב משפט אחד קצר, מצחיק ואינפורמלי בעברית שיחתית על פיצה עם התוספות הבאות: ${toppings.join(', ')}. היה ידידותי, קליל ומשוגע קצת, בלי כותרות, מרכאות או הסברים נוספים. אל תחרוג מ-12 מילים.`;
 
     const geminiResponse = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`,

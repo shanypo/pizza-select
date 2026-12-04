@@ -122,6 +122,7 @@ export default function App() {
   const [nameError, setNameError] = useState(false);
   const [isVegan, setIsVegan] = useState(false);
   const [confirmedOrder, setConfirmedOrder] = useState<Submission | null>(null);
+  const [readyNoticeName, setReadyNoticeName] = useState<string | null>(null);
   const [ownOrderIds, setOwnOrderIds] = useState<string[]>(() => {
     try {
       return JSON.parse(window.sessionStorage.getItem('pizza-own-order-ids') || '[]') as string[];
@@ -224,6 +225,7 @@ export default function App() {
             if (item.ready && routeRef.current === 'user' && ownOrderIdsRef.current.includes(item.id)) {
               playReadySound();
               setStatus(s.readyStatus(item.guest_name));
+              setReadyNoticeName(item.guest_name);
               setConfirmedOrder((current) => current?.id === item.id
                 ? { id: current.id, guestName: current.guestName, toppings: current.toppings, timestamp: current.timestamp, ready: true, vegan: current.vegan }
                 : current);
@@ -463,7 +465,7 @@ export default function App() {
 
   return (
     <div className="app-shell">
-      <header className="hero-card">
+      <header className={`hero-card${route === 'user' ? ' guest-hero' : ''}`}>
         <div>
           <p className="eyebrow">{s.eyebrow}</p>
           <h1>{s.appTitle}</h1>
@@ -477,7 +479,9 @@ export default function App() {
         ) : null}
       </header>
 
-      <section className="status-banner">{status}</section>
+      {route !== 'user' ? (
+        <section className="status-banner">{status}</section>
+      ) : null}
 
       {route === 'user' && !soundEnabled ? (
         <button type="button" className="ghost-btn" onClick={enableSoundsClick} style={{ marginBottom: '16px' }}>{s.enableSounds}</button>
@@ -508,10 +512,17 @@ export default function App() {
               <h2>{s.confirmationTitle}</h2>
               <span>{s.confirmationSubtitle}</span>
             </div>
+            {readyNoticeName ? (
+              <div className="ready-notice-banner" role="status">
+                <strong dir="auto">{s.readyNotice(readyNoticeName)}</strong>
+                <button type="button" onClick={() => setReadyNoticeName(null)} aria-label={s.readyDismissLabel}>×</button>
+              </div>
+            ) : null}
             <div className="confirmation-order">
               <strong dir="auto">{confirmedOrder.guestName}</strong>
               <p dir="auto">{confirmedOrder.toppings.join(', ') || s.plainPizza}</p>
               {confirmedOrder.vegan ? <span className="vegan-pill">{s.veganBadge}</span> : null}
+              <span>{confirmedOrder.ready ? s.readyStatus(confirmedOrder.guestName) : s.orderSubmittedStatus(confirmedOrder.guestName)}</span>
               <span>{confirmedOrder.timestamp}</span>
             </div>
             <button type="button" className="primary-btn" onClick={() => setConfirmedOrder(null)}>{s.newOrder}</button>

@@ -55,7 +55,7 @@ export const stringsHe = {
   activeOrders: 'הזמנות פעילות',
   noActiveOrders: 'אף אחד עוד לא הזמין. תדליקו טאבון! 🔥',
   manageToppings: 'ניהול תפריט תוספות',
-  soundActive: '🔔 התראות קוליות פעילות',
+  soundActive: 'הצלילים פועלים',
   soundBlocked: '🔇 הדפדפן חסם את השמע',
   enableSounds: 'הפעל התראות קוליות',
   adminPasscodePlaceholder: 'הזינו קוד מנהל',

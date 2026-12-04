@@ -9,67 +9,53 @@ const adminPasscode = import.meta.env.VITE_ADMIN_PASSCODE as string | undefined;
 const missingSupabaseConfig = !supabaseUrl || !supabaseAnonKey;
 const supabase = missingSupabaseConfig ? null : createClient(supabaseUrl, supabaseAnonKey);
 
-// ============================================================================
-// BULLETPROOF SYNTHESIZED SOUND EFFECTS (No external files or CORS issues!)
-// ============================================================================
-const playReadySound = () => {
-  try {
-    const audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)();
-    
-    // Play a beautiful double kitchen bell "Ding-Ding!"
-    const playBell = (delay: number, pitch: number) => {
-      const osc = audioCtx.createOscillator();
-      const gainNode = audioCtx.createGain();
-      
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(pitch, audioCtx.currentTime + delay);
-      
-      gainNode.gain.setValueAtTime(0.3, audioCtx.currentTime + delay);
-      // Beautiful exponentially decaying chime ring
-      gainNode.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + delay + 1.2);
-      
-      osc.connect(gainNode);
-      gainNode.connect(audioCtx.destination);
-      
-      osc.start(audioCtx.currentTime + delay);
-      osc.stop(audioCtx.currentTime + delay + 1.2);
-    };
+// =============================================================================
+// SHARED iOS-SAFE AUDIO CONTEXT
+// =============================================================================
+let sharedAudioContext: AudioContext | null = null;
 
-    playBell(0, 880);      // High A note
-    playBell(0.12, 1046.5); // Higher C note shortly after
-  } catch (e) {
-    console.warn("Audio synthesis blocked or failed", e);
+const getSharedAudioContext = () => {
+  if (typeof window === 'undefined') return null;
+  if (!sharedAudioContext) {
+    const AudioContextCtor = window.AudioContext || (window as any).webkitAudioContext;
+    if (!AudioContextCtor) return null;
+    sharedAudioContext = new AudioContextCtor();
   }
+  return sharedAudioContext;
 };
 
-const playAdminSound = () => {
-  try {
-    const audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)();
-    
-    // Warm, welcoming digital order chime (Arpeggio: C -> E -> G)
-    const playNote = (delay: number, frequency: number, duration: number) => {
-      const osc = audioCtx.createOscillator();
-      const gainNode = audioCtx.createGain();
-      
-      osc.type = 'triangle'; // Soft retro triangle wave
-      osc.frequency.setValueAtTime(frequency, audioCtx.currentTime + delay);
-      
-      gainNode.gain.setValueAtTime(0.25, audioCtx.currentTime + delay);
-      gainNode.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + delay + duration);
-      
-      osc.connect(gainNode);
-      gainNode.connect(audioCtx.destination);
-      
-      osc.start(audioCtx.currentTime + delay);
-      osc.stop(audioCtx.currentTime + delay + duration);
-    };
+const unlockSharedAudio = async () => {
+  const ctx = getSharedAudioContext();
+  if (!ctx) return false;
 
-    playNote(0, 523.25, 0.3);    // C5
-    playNote(0.1, 659.25, 0.3);  // E5
-    playNote(0.2, 783.99, 0.4);  // G5
-  } catch (e) {
-    console.warn("Audio synthesis blocked or failed", e);
-  }
+  await ctx.resume();
+  if (ctx.state !== 'running') return false;
+
+  const buffer = ctx.createBuffer(1, 1, ctx.sampleRate);
+  const source = ctx.createBufferSource();
+  source.buffer = buffer;
+  source.connect(ctx.destination);
+  source.start(0);
+  source.stop(ctx.currentTime + 0.01);
+  return true;
+};
+
+const playNotificationBeep = () => {
+  const ctx = getSharedAudioContext();
+  if (!ctx || ctx.state !== 'running') return;
+
+  const oscillator = ctx.createOscillator();
+  const gain = ctx.createGain();
+  oscillator.type = 'sine';
+  oscillator.frequency.setValueAtTime(880, ctx.currentTime);
+  gain.gain.setValueAtTime(0.18, ctx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.25);
+  oscillator.connect(gain);
+  gain.connect(ctx.destination);
+  oscillator.start(ctx.currentTime);
+  oscillator.stop(ctx.currentTime + 0.25);
+
+  navigator.vibrate?.(200);
 };
 // ============================================================================
 
@@ -210,7 +196,7 @@ export default function App() {
               ready: item.ready,
               vegan: Boolean(item.vegan),
             }, ...current]);
-            if (routeRef.current === 'admin') playAdminSound();
+            if (routeRef.current === 'admin') playNotificationBeep();
           } else if (payload.eventType === 'UPDATE') {
             const item = payload.new as any;
             setSubmissions((current) => current.map((submission) => submission.id === item.id
@@ -224,7 +210,7 @@ export default function App() {
                 }
               : submission));
             if (item.ready && routeRef.current === 'user' && ownOrderIdsRef.current.includes(item.id)) {
-              playReadySound();
+              playNotificationBeep();
               setStatus(s.readyStatus(item.guest_name));
               setReadyNoticeName(item.guest_name);
               setConfirmedOrder((current) => current?.id === item.id
@@ -447,10 +433,28 @@ export default function App() {
     }
   };
 
-  const enableSoundsClick = () => {
+  const enableSoundsClick = async () => {
+    const unlocked = await unlockSharedAudio();
+    if (!unlocked) return;
+
+    window.localStorage.setItem('pizza-sound-enabled', 'true');
     setSoundEnabled(true);
-    playAdminSound();
+    playNotificationBeep();
   };
+
+  useEffect(() => {
+    if (window.localStorage.getItem('pizza-sound-enabled') !== 'true') return;
+
+    const unlockOnFirstTap = () => {
+      void unlockSharedAudio().then((unlocked) => {
+        if (unlocked) setSoundEnabled(true);
+      });
+      window.removeEventListener('pointerdown', unlockOnFirstTap);
+    };
+
+    window.addEventListener('pointerdown', unlockOnFirstTap, { once: true });
+    return () => window.removeEventListener('pointerdown', unlockOnFirstTap);
+  }, []);
 
   if (missingSupabaseConfig) {
     return (

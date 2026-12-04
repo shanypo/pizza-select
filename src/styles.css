@@ -420,6 +420,7 @@ button.ghost-btn:not(.danger) {
   border-bottom: 1px solid #f2ede4;
   gap: 12px;
   min-width: 0;
+  flex-wrap: wrap;
 }
 
 .submission-row:last-child {
@@ -545,6 +546,7 @@ button.ghost-btn:not(.danger) {
   padding-bottom: calc(12px + env(safe-area-inset-bottom));
   background: rgba(255, 255, 255, 0.96);
   border-top: 1px solid #eae5dc;
+  margin-top: 16px;
 }
 
 .sticky-send-bar .primary-btn {
@@ -886,4 +888,62 @@ button.ghost-btn:not(.danger) {
   .surprise-slot {
     min-height: 190px;
   }
+}
+
+/* Queue timing and status layout */
+.submission-row {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.submission-row .order-details {
+  flex: 1 1 180px;
+}
+
+.submission-row .inline-actions {
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.submission-row .inline-actions > span,
+.confirmation-order > span:last-child,
+.notice-pill > span {
+  direction: ltr;
+  white-space: nowrap;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.ready-pill,
+.waiting-pill {
+  white-space: nowrap;
+  padding: 8px 14px;
+}
+
+/* Consistent button and topping spacing */
+.inline-actions {
+  gap: 10px;
+}
+
+button.ghost-btn.danger {
+  min-height: 40px;
+  padding: 0 16px;
+}
+
+.chip-row {
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.topping-option {
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.sticky-send-bar {
+  margin-top: 16px;
+}
+
+.vegan-toggle {
+  margin-top: 12px;
 }

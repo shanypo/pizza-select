@@ -61,8 +61,9 @@ input {
   padding: 36px 32px;
   margin-bottom: 24px;
   display: flex;
-  justify-content: space-between;
+  justify-content: center;
   align-items: center;
+  text-align: center;
   gap: 24px;
   box-shadow: 0 12px 30px rgba(28, 25, 20, 0.08);
 }
@@ -650,7 +651,8 @@ button.ghost-btn:not(.danger) {
 
   .hero-card {
     flex-direction: column;
-    align-items: flex-start;
+    align-items: center;
+    text-align: center;
     padding: 28px 24px;
   }
 

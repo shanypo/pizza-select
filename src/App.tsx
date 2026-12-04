@@ -125,13 +125,14 @@ export default function App() {
   const [readyNoticeName, setReadyNoticeName] = useState<string | null>(null);
   const [ownOrderIds, setOwnOrderIds] = useState<string[]>(() => {
     try {
-      return JSON.parse(window.sessionStorage.getItem('pizza-own-order-ids') || '[]') as string[];
+      return JSON.parse(window.localStorage.getItem('pizza-own-order-ids') || '[]') as string[];
     } catch {
       return [];
     }
   });
   const [surpriseLoading, setSurpriseLoading] = useState(false);
   const [surpriseResult, setSurpriseResult] = useState<{ toppings: string[]; funnyLine: string } | null>(null);
+  const [surpriseOpened, setSurpriseOpened] = useState(false);
   
   // Audio Permission Tracking
   const [soundEnabled, setSoundEnabled] = useState(false);
@@ -169,7 +170,7 @@ export default function App() {
           id: item.id,
           guestName: item.guest_name,
           toppings: item.toppings ?? [],
-          timestamp: new Date(item.created_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }),
+          timestamp: new Date(item.created_at).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' }),
           ready: item.ready,
           vegan: Boolean(item.vegan),
         })));
@@ -205,7 +206,7 @@ export default function App() {
               id: item.id,
               guestName: item.guest_name,
               toppings: item.toppings ?? [],
-              timestamp: new Date(item.created_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }),
+              timestamp: new Date(item.created_at).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' }),
               ready: item.ready,
               vegan: Boolean(item.vegan),
             }, ...current]);
@@ -217,7 +218,7 @@ export default function App() {
                   id: item.id,
                   guestName: item.guest_name,
                   toppings: item.toppings ?? [],
-                  timestamp: new Date(item.created_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }),
+                  timestamp: new Date(item.created_at).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' }),
                   ready: item.ready,
                   vegan: Boolean(item.vegan),
                 }
@@ -281,6 +282,7 @@ export default function App() {
   };
 
   const handleSurpriseMe = async () => {
+    setSurpriseOpened(true);
     if (toppings.length === 0) return;
 
     const shuffled = [...toppings].sort(() => Math.random() - 0.5);
@@ -363,14 +365,14 @@ export default function App() {
       id: data.id,
       guestName: data.guest_name,
       toppings: data.toppings ?? [],
-      timestamp: new Date(data.created_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }),
+      timestamp: new Date(data.created_at).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' }),
       ready: data.ready,
       vegan: Boolean(data.vegan),
     });
     const nextOwnOrderIds = [...ownOrderIdsRef.current.filter((id) => id !== data.id), data.id];
     ownOrderIdsRef.current = nextOwnOrderIds;
     setOwnOrderIds(nextOwnOrderIds);
-    window.sessionStorage.setItem('pizza-own-order-ids', JSON.stringify(nextOwnOrderIds));
+    window.localStorage.setItem('pizza-own-order-ids', JSON.stringify(nextOwnOrderIds));
     setStatus(s.orderSubmittedStatus(guestName.trim()));
     setGuestName('');
     setSelectedToppings([]);
@@ -525,27 +527,73 @@ export default function App() {
               <span>{confirmedOrder.ready ? s.readyStatus(confirmedOrder.guestName) : s.orderSubmittedStatus(confirmedOrder.guestName)}</span>
               <span>{confirmedOrder.timestamp}</span>
             </div>
-            <button type="button" className="primary-btn" onClick={() => setConfirmedOrder(null)}>{s.newOrder}</button>
+            <button type="button" className="primary-btn" onClick={() => {
+              setConfirmedOrder(null);
+              setSurpriseOpened(false);
+              setSurpriseLoading(false);
+              setSurpriseResult(null);
+            }}>{s.newOrder}</button>
           </section>
           
         ) : (
-        <div className="grid-layout">
-          <section className="card">
+        <div className="grid-layout guest-grid">
+          <aside className="guest-notifications">
+            <section className="card notifications-card">
+              <div className="card-header">
+                <h2>{s.queuePreview}</h2>
+                <button
+                  type="button"
+                  className="sound-icon-btn"
+                  onClick={enableSoundsClick}
+                  aria-label={s.enableSounds}
+                  title={s.enableSounds}
+                  disabled={soundEnabled}
+                >
+                  {soundEnabled ? '🔔' : '🔇'}
+                </button>
+              </div>
+              <div className="notice-stack">
+                {submissions.filter((submission) => submission.ready && ownOrderIds.includes(submission.id)).map((submission) => (
+                  <div key={submission.id} className="notice-pill">
+                    <strong dir="auto">{s.readyNotice(submission.guestName)}</strong>
+                    <span>{submission.timestamp}</span>
+                  </div>
+                ))}
+                {submissions.filter((submission) => submission.ready && ownOrderIds.includes(submission.id)).length === 0 ? (
+                  <p className="muted">{s.noOrders}</p>
+                ) : null}
+              </div>
+            </section>
+
+            <section className="card guest-list-card">
+              <div className="card-header">
+                <h2>{s.whoOrdered}</h2>
+                <span>{submissions.length}</span>
+              </div>
+              <div className="results-list guest-order-list">
+                {submissions.length === 0 ? (
+                  <p className="muted">{s.noOrders}</p>
+                ) : (
+                  submissions.map((submission) => (
+                    <div key={submission.id} className="guest-name-row">
+                      <strong dir="auto">{submission.guestName}</strong>
+                      <span className={submission.ready ? 'ready-pill' : 'waiting-pill'}>
+                        {submission.ready ? s.baked : s.orderInTheOven}
+                      </span>
+                    </div>
+                  ))
+                )}
+              </div>
+            </section>
+          </aside>
+
+          <section className="card order-card">
             <div className="card-header">
               <h2>{s.buildPizza}</h2>
               <span>{s.orderCount(totalPizzas)}</span>
             </div>
 
-            <div className="notice-stack">
-              {submissions.filter((submission) => submission.ready).slice(0, 3).map((submission) => (
-                <div key={submission.id} className="notice-pill">
-                  <strong dir="auto">{s.readyNotice(submission.guestName)}</strong>
-                  <span>{submission.timestamp}</span>
-                </div>
-              ))}
-            </div>
-
-            <form onSubmit={handleSubmitChoice} className="stack">
+            <form onSubmit={handleSubmitChoice} className="order-form">
               <label>
                 <span>{s.nameLabel}</span>
                 <input
@@ -588,24 +636,26 @@ export default function App() {
                 </div>
               </div>
 
-              <button type="button" className="ghost-btn" onClick={handleSurpriseMe} disabled={surpriseLoading}>
-                {s.surpriseMe}
-              </button>
+              <button type="button" className="ghost-btn surprise-button" onClick={handleSurpriseMe} disabled={surpriseLoading}>{s.surpriseMe}</button>
 
-              {surpriseLoading ? (
-                <div className="surprise-loading" aria-label="loading" role="status">
-                  <span />
-                  <span />
-                  <span />
-                </div>
-              ) : surpriseResult ? (
-                <div className="surprise-result">
-                  <p dir="auto"><strong>{surpriseResult.funnyLine}</strong></p>
-                  <p dir="auto">{surpriseResult.toppings.join(', ')}</p>
-                  <div className="inline-actions">
-                    <button type="button" className="primary-btn" onClick={handleAcceptSurprise}>{s.surpriseAccept}</button>
-                    <button type="button" className="ghost-btn" onClick={handleSurpriseMe} disabled={surpriseLoading}>{s.surpriseAnother}</button>
-                  </div>
+              {surpriseOpened ? (
+                <div className="surprise-slot" aria-live="polite">
+                  {surpriseLoading ? (
+                    <div className="surprise-loading" aria-label="loading" role="status">
+                      <span /><span /><span />
+                    </div>
+                  ) : surpriseResult ? (
+                    <div className="surprise-result">
+                      <div className="surprise-copy">
+                        <p dir="auto"><strong>{surpriseResult.funnyLine}</strong></p>
+                        <p dir="auto">{surpriseResult.toppings.join(', ')}</p>
+                      </div>
+                      <div className="inline-actions surprise-actions">
+                        <button type="button" className="primary-btn" onClick={handleAcceptSurprise}>{s.surpriseAccept}</button>
+                        <button type="button" className="ghost-btn" onClick={handleSurpriseMe} disabled={surpriseLoading}>{s.surpriseAnother}</button>
+                      </div>
+                    </div>
+                  ) : null}
                 </div>
               ) : null}
 
@@ -621,12 +671,12 @@ export default function App() {
                 <p><strong>{s.summaryVegan}:</strong> {isVegan ? s.yes : s.no}</p>
               </div>
 
-              <div className="sticky-send-bar">
+<div className="sticky-send-bar">
                 <button className="primary-btn" type="submit">{s.stickySendOrder}</button>
               </div>
             </form>
           </section>
-          </div>
+        </div>
         )
       ) : (
         <div className="grid-layout">

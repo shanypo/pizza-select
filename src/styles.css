@@ -37,7 +37,7 @@ input {
 }
 
 .app-shell {
-  max-width: 1050px;
+  max-width: 1100px;
   margin: 0 auto;
   padding: 40px 24px 60px;
 }
@@ -195,7 +195,6 @@ input {
 }
 
 input:focus {
-  outline: none;
   border-color: #8b7355;
   background: #ffffff;
   box-shadow: 0 0 0 3px rgba(139, 115, 85, 0.1);
@@ -227,6 +226,9 @@ input:focus {
 .topping-list {
   display: grid;
   gap: 8px;
+  max-height: 280px;
+  overflow-y: auto;
+  padding-inline-end: 4px;
 }
 
 /* Minimalist elegant interactive cards */
@@ -551,18 +553,47 @@ button.ghost-btn:not(.danger) {
 
 .surprise-result {
   display: grid;
-  gap: 10px;
+  gap: 8px;
   min-width: 0;
-  padding: 14px;
-  border: 1px solid #d4af37;
-  border-radius: 12px;
-  background: #fffaf0;
-  overflow-wrap: anywhere;
+  padding: 8px;
 }
 
 .surprise-result p {
   margin: 0;
   text-align: start;
+}
+
+.surprise-copy {
+  min-width: 0;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.surprise-copy p:last-child {
+  margin-top: 2px;
+  color: var(--ink);
+  font-size: 0.9rem;
+}
+
+.surprise-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  width: 100%;
+}
+
+.surprise-actions .primary-btn,
+.surprise-actions .ghost-btn {
+  min-height: 44px;
+  width: 100%;
+  padding: 8px 10px;
+}
+
+.surprise-button {
+  width: 100%;
+  min-height: 48px;
+  height: 48px;
+  text-align: center;
 }
 
 .surprise-loading {
@@ -651,6 +682,31 @@ button.ghost-btn:not(.danger) {
   .status-banner {
     margin-bottom: 16px;
   }
+
+  .guest-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .guest-notifications,
+  .order-card {
+    grid-column: auto;
+  }
+
+  .order-card {
+    max-height: none;
+  }
+
+  .topping-list {
+    max-height: 260px;
+  }
+
+  .surprise-slot {
+    min-height: 190px;
+  }
+
+  .surprise-slot:empty {
+    display: none;
+  }
 }
 
 @media (min-width: 801px) {
@@ -658,6 +714,32 @@ button.ghost-btn:not(.danger) {
     max-width: 560px;
     width: 100%;
     justify-self: center;
+  }
+
+  .hero-card.guest-hero,
+  .hero-card {
+    max-height: 220px;
+  }
+
+  .guest-grid {
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  }
+
+  .guest-notifications {
+    grid-column: 1;
+  }
+
+  .order-card {
+    grid-column: 2;
+    max-height: calc(100vh - 292px);
+  }
+
+  .order-card .order-form {
+    min-height: calc(100vh - 404px);
+  }
+
+  .sticky-send-bar {
+    margin-top: auto;
   }
 }
 
@@ -768,4 +850,40 @@ button.ghost-btn:not(.danger) {
   color: #FFFFFF;
   font-size: 20px;
   cursor: pointer;
+}
+
+.guest-notifications,
+.order-card {
+  min-width: 0;
+}
+
+.sound-icon-btn {
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--card);
+  cursor: pointer;
+  font-size: 18px;
+}
+
+.sound-icon-btn:disabled {
+  opacity: 0.75;
+  cursor: default;
+}
+
+.surprise-slot {
+  min-height: 150px;
+  display: grid;
+  align-items: start;
+}
+
+.surprise-slot:empty {
+  display: none;
+}
+
+@media (max-width: 800px) {
+  .surprise-slot {
+    min-height: 190px;
+  }
 }

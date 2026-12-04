@@ -259,7 +259,7 @@ export default function App() {
   };
 
   // Count total pizzas ordered (from submissions)
-  const totalPizzas = submissions.length;
+  const totalPizzas = submissions.filter((submission) => !submission.ready).length;
 
   const toggleSelection = (toppingId: string) => {
     setSelectedToppings((prev) =>
@@ -572,21 +572,19 @@ export default function App() {
             <section className="card guest-list-card">
               <div className="card-header">
                 <h2>{s.whoOrdered}</h2>
-                <span>{submissions.length}</span>
+                <span>{submissions.filter((submission) => !submission.ready).length}</span>
               </div>
               <div className="results-list guest-order-list">
-                {submissions.length === 0 ? (
+                {submissions.filter((submission) => !submission.ready).length === 0 ? (
                   <p className="muted">{s.noOrders}</p>
                 ) : (
-                  submissions.map((submission) => (
+                  submissions.filter((submission) => !submission.ready).map((submission) => (
                     <div key={submission.id} className="guest-name-row">
                       <strong dir="auto">{submission.guestName}</strong>
-                      <span className={submission.ready ? 'ready-pill' : 'waiting-pill'}>
-                        {submission.ready ? s.baked : s.orderInTheOven}
-                      </span>
+                      <span className="waiting-pill">{s.orderInTheOven}</span>
                     </div>
                   ))
-                )}
+               ) }
               </div>
             </section>
           </aside>
@@ -597,7 +595,7 @@ export default function App() {
               <span>{s.orderCount(totalPizzas)}</span>
             </div>
 
-            <form onSubmit={handleSubmitChoice} className="order-form">
+            <form onSubmit={handleSubmitChoice} className="order-form order-card-stack">
               <label>
                 <span>{s.nameLabel}</span>
                 <input
@@ -608,7 +606,7 @@ export default function App() {
                   }}
                   placeholder={s.namePlaceholder}
                   maxLength={40}
-                  dir="auto"
+                  dir="rtl"
                   aria-invalid={nameError}
                   style={nameError ? { borderColor: '#c5221f', backgroundColor: '#fff5f5', boxShadow: '0 0 0 3px rgba(197,34,31,.12)' } : undefined}
                 />
@@ -616,8 +614,7 @@ export default function App() {
               {nameError ? <p role="alert" style={{ color: '#c5221f', margin: 0 }}>{s.emptyName}</p> : null}
 
               <div className="pizza-card">
-                <div className="pizza-title" style={{ marginBottom: '12px' }}>
-                  <span className="dot" style={{ backgroundColor: toppingColors[0] }} />
+                <div className="pizza-title">
                   <span style={{ fontWeight: 600, color: '#4a4238' }}>{s.toppingsBar}</span>
                 </div>
 
@@ -642,40 +639,42 @@ export default function App() {
 
               <button type="button" className="ghost-btn surprise-button" onClick={handleSurpriseMe} disabled={surpriseLoading}>{s.surpriseMe}</button>
 
-              {surpriseOpened ? (
-                <div className="surprise-slot" aria-live="polite">
-                  {surpriseLoading ? (
-                    <div className="surprise-loading" aria-label="loading" role="status">
-                      <span /><span /><span />
-                    </div>
-                  ) : surpriseResult ? (
-                    <div className="surprise-result">
-                      <div className="surprise-copy">
-                        <p dir="auto"><strong>{surpriseResult.funnyLine}</strong></p>
-                        <p dir="auto">{surpriseResult.toppings.join(', ')}</p>
+              <div className="order-details-stack">
+                {surpriseOpened ? (
+                  <div className="surprise-slot" aria-live="polite">
+                    {surpriseLoading ? (
+                      <div className="surprise-loading" aria-label="loading" role="status">
+                        <span /><span /><span />
                       </div>
-                      <div className="inline-actions surprise-actions">
-                        <button type="button" className="primary-btn" onClick={handleAcceptSurprise}>{s.surpriseAccept}</button>
-                        <button type="button" className="ghost-btn" onClick={handleSurpriseMe} disabled={surpriseLoading}>{s.surpriseAnother}</button>
+                    ) : surpriseResult ? (
+                      <div className="surprise-result">
+                        <div className="surprise-copy">
+                          <p dir="auto"><strong>{surpriseResult.funnyLine}</strong></p>
+                          <p dir="auto">{surpriseResult.toppings.join(', ')}</p>
+                        </div>
+                        <div className="inline-actions surprise-actions">
+                          <button type="button" className="surprise-action-btn surprise-action-primary" onClick={handleAcceptSurprise}>{s.surpriseAccept}</button>
+                          <button type="button" className="surprise-action-btn surprise-action-secondary" onClick={handleSurpriseMe} disabled={surpriseLoading}>{s.surpriseAnother}</button>
+                        </div>
                       </div>
-                    </div>
-                  ) : null}
+                    ) : null}
+                  </div>
+                ) : null}
+
+                <label className="vegan-toggle">
+                  <input type="checkbox" checked={isVegan} onChange={(event) => setIsVegan(event.target.checked)} />
+                  <span>{s.veganPizza}</span>
+                </label>
+
+                <div className="order-summary">
+                  <h3>{s.orderSummary}</h3>
+                  <p><strong>{s.summaryName}:</strong> <span dir="auto">{guestName.trim() || '—'}</span></p>
+                  <p><strong>{s.summaryToppings}:</strong> <span dir="auto">{toppings.filter((topping) => selectedToppings.includes(topping.id)).map((topping) => topping.name).join(', ') || s.plainPizza}</span></p>
+                  <p><strong>{s.summaryVegan}:</strong> {isVegan ? s.yes : s.no}</p>
                 </div>
-              ) : null}
-
-              <label className="vegan-toggle">
-                <input type="checkbox" checked={isVegan} onChange={(event) => setIsVegan(event.target.checked)} />
-                <span>{s.veganPizza}</span>
-              </label>
-
-              <div className="order-summary">
-                <h3>{s.orderSummary}</h3>
-                <p><strong>{s.summaryName}:</strong> <span dir="auto">{guestName.trim() || '—'}</span></p>
-                <p><strong>{s.summaryToppings}:</strong> <span dir="auto">{toppings.filter((topping) => selectedToppings.includes(topping.id)).map((topping) => topping.name).join(', ') || s.plainPizza}</span></p>
-                <p><strong>{s.summaryVegan}:</strong> {isVegan ? s.yes : s.no}</p>
               </div>
 
-<div className="sticky-send-bar">
+              <div className="sticky-send-bar">
                 <button className="primary-btn" type="submit">{s.stickySendOrder}</button>
               </div>
             </form>
@@ -730,24 +729,19 @@ export default function App() {
           <section className="card">
             <div className="card-header"><h2>{s.ovenQueue}</h2><span>{s.activeOrders}</span></div>
             <div className="results-list">
-              {submissions.length === 0 ? (
+              {submissions.filter((submission) => !submission.ready).length === 0 ? (
                 <p className="muted">{s.noActiveOrders}</p>
               ) : (
-                submissions.map((submission) => (
-                  <div key={submission.id} className="submission-row">
-                    <div className="order-details">
+                submissions.filter((submission) => !submission.ready).map((submission) => (
+                  <div key={submission.id} className="queue-row">
+                    <div className="queue-row-name">
                       <strong dir="auto">{submission.guestName}</strong>
                       <p dir="auto">{submission.toppings.join(', ') || s.plainPizza}</p>
-                      {submission.vegan ? <span className="vegan-pill">{s.veganBadge}</span> : null}
-                      {submission.ready ? <span className="ready-pill">{s.baked}</span> : null}
                     </div>
-                    <div className="inline-actions">
-                      <button type="button" className="ghost-btn" onClick={() => handleNotifyReady(submission.id)} disabled={submission.ready}>{submission.ready ? s.served : s.markReady}</button>
-                      <span>{submission.timestamp}</span>
-                    </div>
+                    <button type="button" className="waiting-pill mark-ready-btn" onClick={() => handleNotifyReady(submission.id)}>{s.markReady}</button>
                   </div>
                 ))
-              )}
+               ) }
             </div>
           </section>
         </div>

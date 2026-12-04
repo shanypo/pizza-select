@@ -49,7 +49,7 @@ export const stringsHe = {
   queuePreview: 'תצוגת תור הטאבון',
   whoOrdered: 'מי כבר הזמין?',
   orderWaiting: 'ממתינה',
-  orderInTheOven: 'בתנור',
+  orderInTheOven: 'בטאבון',
   noOrders: 'אין הזמנות עדיין. היו הראשונים להזמין!',
   plainPizza: 'פיצה רגילה',
   activeOrders: 'הזמנות פעילות',

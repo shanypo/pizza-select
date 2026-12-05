@@ -648,6 +648,7 @@ button.ghost-btn:not(.danger) {
   display: flex;
   align-items: center;
   justify-content: center;
+  min-height: 130px;
   gap: 8px;
   padding: 20px 0;
 }

@@ -644,6 +644,35 @@ button.ghost-btn:not(.danger) {
   translate: none;
 }
 
+.surprise-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 20px 0;
+}
+
+.surprise-loading span {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--tomato);
+  animation: surprise-loader-bounce 0.8s infinite ease-in-out;
+}
+
+.surprise-loading span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.surprise-loading span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes surprise-loader-bounce {
+  0%, 100% { transform: scale(0.6); opacity: 0.5; }
+  50% { transform: scale(1); opacity: 1; }
+}
+
 @media (max-width: 800px) {
   .app-shell {
     padding: 20px 14px 40px;

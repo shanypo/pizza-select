@@ -46,7 +46,7 @@ export const stringsHe = {
     'שילוב מוזר, אבל אנחנו מאמינים בו',
     'אם זה לא יצליח, נאשים את הטאבון',
   ] as string[],
-  queuePreview: 'תצוגת תור הטאבון',
+  queuePreview: 'תור הטאבון',
   whoOrdered: 'מי כבר הזמין?',
   orderWaiting: 'ממתינה',
   orderInTheOven: 'בטאבון',

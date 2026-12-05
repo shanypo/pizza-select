@@ -456,6 +456,8 @@ export default function App() {
     return () => window.removeEventListener('pointerdown', unlockOnFirstTap);
   }, []);
 
+  const [seenReadyIds, setSeenReadyIds] = useState<string[]>([]);
+
   if (missingSupabaseConfig) {
     return (
       <div className="app-shell">
@@ -518,9 +520,9 @@ export default function App() {
               <h2>{s.confirmationTitle}</h2>
               <span>{s.confirmationSubtitle}</span>
             </div>
-            {readyNoticeName ? (
+            {readyNoticeName && confirmedOrder.ready ? (
               <div className="ready-notice-banner" role="status">
-                <strong dir="auto">{s.readyNotice(readyNoticeName)}</strong>
+                <strong dir="auto">{s.readyNotice(readyNoticeName)} · {confirmedOrder.toppings.join(', ') || s.plainPizza}</strong>
                 <button type="button" onClick={() => setReadyNoticeName(null)} aria-label={s.readyDismissLabel}>×</button>
               </div>
             ) : null}
@@ -533,6 +535,8 @@ export default function App() {
             </div>
             <button type="button" className="primary-btn" onClick={() => {
               setConfirmedOrder(null);
+              setSeenReadyIds((current) => [...current, ...submissions.filter((x) => x.ready && ownOrderIds.includes(x.id)).map((x) => x.id)]);
+              setReadyNoticeName(null);
               setSurpriseOpened(false);
               setSurpriseLoading(false);
               setSurpriseResult(null);
@@ -557,31 +561,34 @@ export default function App() {
                 </button>
               </div>
               <div className="notice-stack">
-                {submissions.filter((submission) => submission.ready && ownOrderIds.includes(submission.id)).map((submission) => (
+                {submissions.filter((submission) => submission.ready && ownOrderIds.includes(submission.id) && !seenReadyIds.includes(submission.id)).map((submission) => (
                   <div key={submission.id} className="notice-pill">
-                    <strong dir="auto">{s.readyNotice(submission.guestName)}</strong>
+                    <strong dir="auto">{s.readyNotice(submission.guestName)} · {submission.toppings.join(', ') || s.plainPizza}</strong>
                     <span>{submission.timestamp}</span>
                   </div>
                 ))}
-                {submissions.filter((submission) => submission.ready && ownOrderIds.includes(submission.id)).length === 0 ? (
-                  <p className="muted">{s.noOrders}</p>
-                ) : null}
+                {submissions.filter((submission) => !submission.ready).map((submission) => (
+                  <div key={`oven-${submission.id}`} className="notice-pill">
+                    <strong dir="auto">{submission.guestName}</strong>
+                    <span dir="auto">{submission.toppings.join(', ') || s.plainPizza} · {submission.timestamp}</span>
+                  </div>
+                ))}
               </div>
             </section>
 
             <section className="card guest-list-card">
               <div className="card-header">
                 <h2>{s.whoOrdered}</h2>
-                <span>{submissions.filter((submission) => !submission.ready).length}</span>
+                <span>{submissions.length}</span>
               </div>
               <div className="results-list guest-order-list">
-                {submissions.filter((submission) => !submission.ready).length === 0 ? (
+                {submissions.length === 0 ? (
                   <p className="muted">{s.noOrders}</p>
                 ) : (
-                  submissions.filter((submission) => !submission.ready).map((submission) => (
-                    <div key={submission.id} className="guest-name-row">
+                  submissions.map((submission) => (
+                    <div key={submission.id} className="queue-row">
                       <strong dir="auto">{submission.guestName}</strong>
-                      <span className="waiting-pill">{s.orderInTheOven}</span>
+                      <span className={submission.ready ? 'ready-pill' : 'waiting-pill'}>{submission.ready ? 'מוכנה' : s.orderInTheOven}</span>
                     </div>
                   ))
                ) }
